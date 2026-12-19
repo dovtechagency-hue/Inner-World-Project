@@ -15,6 +15,7 @@ export function SignIn() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
+  const [detail, setDetail] = useState("");
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,15 +37,17 @@ export function SignIn() {
     }
     setBusy(true);
     setErr("");
+    setDetail("");
     // shouldCreateUser: false means only emails I have added can receive a code.
     const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: false } });
     setBusy(false);
     if (error) {
-      setErr(
-        error.status === 429
-          ? "Too many tries. Wait a minute, then try again."
-          : "We could not send a code to that email. Check the spelling. If you are sure it is right, message TVO.",
-      );
+      console.error("Sign-in code request failed:", error);
+      const status = error.status ?? 0;
+      setDetail(`${status || "no reply"}: ${error.message}`);
+      if (status === 429) setErr("Too many tries. Wait a minute, then try again.");
+      else if (status >= 500) setErr("We could not send the email right now. Try again in a few minutes. If it keeps failing, message TVO.");
+      else setErr("We could not send a code to that email. Check the spelling. If you are sure it is right, message TVO.");
       return false;
     }
     setEmail(clean);
@@ -87,6 +90,7 @@ export function SignIn() {
           </label>
           <input ref={inputRef} id="em" className="in" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <p className="err" role="alert">{err}</p>
+          {detail && <p className="hint" style={{ marginBottom: 10 }}>Technical detail: {detail}</p>}
           <button className="btn" type="submit" disabled={busy}>{busy ? "Sending…" : "Send me a code"}</button>
         </form>
       ) : (
