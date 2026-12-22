@@ -16,10 +16,12 @@ src/
   features/auth        welcome, sign-in (email one-time code), route guards
   features/questionnaire   the six parts, autosave wiring, review, done
   features/pdf         PDF document, fonts, download button
-  features/admin       participants list, add/remove, plan viewer, private notes
+  features/admin       participants list, add/remove, plan viewer, private notes, guide editor
+  features/guide       the Guide pages participants read
   lib/                 Supabase client, autosave engine (saveQueue), helpers
 supabase/
   migrations/0001_init.sql   tables, security rules, helper functions
+  migrations/0002_guide.sql  the editable Guide (chapters table, rules, first draft)
   functions/                 two admin-only Edge Functions
   tests/                     security-rule tests (plain PostgreSQL)
 docs/SETUP.md
