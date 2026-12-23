@@ -91,7 +91,7 @@ export function ReportDocument({ name, data, customFonts }: ReportProps) {
   return (
     <Document title={`The Inner World Project: ${name}`} author="The Victor Olubodun (TVO)">
       <Page size="A4" style={s.cover}>
-        <Text style={s.coverTop}>THE VICTOR OLUBODUN’S BRAND</Text>
+        <Text style={s.coverTop}>THE VICTOR OLUBODUN</Text>
         <View>
           <Text style={s.coverTitle}>THE INNER</Text>
           <Text style={s.coverTitle}>WORLD <Text style={s.coverGold}>PROJECT</Text></Text>

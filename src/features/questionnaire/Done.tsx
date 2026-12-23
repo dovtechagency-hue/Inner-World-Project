@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Globe } from "../../components/Globe";
+import { Backdrop } from "../../components/Backdrop";
 import { useNavyBody } from "../../components/useNavyBody";
 import { useAuth } from "../auth/AuthProvider";
 import { PdfButton } from "../pdf/PdfButton";
@@ -15,7 +15,7 @@ export function Done() {
   const name = (user?.user_metadata?.full_name as string | undefined) ?? "";
   return (
     <main className="screen">
-      <Globe />
+      <Backdrop variant="dim" />
       <h2>Submitted</h2>
       <p style={{ maxWidth: "36ch", margin: "0 0 22px" }}>
         Thank you for taking the time to look inward and plan ahead. Your reflection is ready as a PDF.

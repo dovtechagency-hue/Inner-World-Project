@@ -7,8 +7,8 @@ import { MemoryRouter } from "react-router-dom";
 
 const h = vi.hoisted(() => {
   /* eslint-disable @typescript-eslint/no-explicit-any */
-  const db: Record<string, any[]> = { submissions: [], answers: [], goals: [], projects: [] };
-  const state: { session: any; listeners: ((e: string, s: any) => void)[] } = { session: null, listeners: [] };
+  const db: Record<string, any[]> = { submissions: [], answers: [], goals: [], projects: [], guide_chapters: [] };
+  const state: { session: any; admin: boolean; listeners: ((e: string, s: any) => void)[] } = { session: null, admin: false, listeners: [] };
   const ok = { error: null };
 
   function table(name: string) {
@@ -16,10 +16,21 @@ const h = vi.hoisted(() => {
     let op = "select";
     let patch: any = null;
     let single = false;
+    let orderKey = "";
+    let max = Infinity;
     const run = () => {
       const rows = db[name];
       const match = rows.filter((r) => filters.every((f) => f(r)));
-      if (op === "select") return { data: single ? (match[0] ?? null) : match, error: null };
+      if (op === "insert") {
+        const made = patch.map((r: any) => ({ id: `gen-${Math.random().toString(36).slice(2)}`, ...r }));
+        rows.push(...made);
+        return { data: made.map((r: any) => ({ ...r })), error: null };
+      }
+      if (op === "select") {
+        const sorted = orderKey ? [...match].sort((a, b) => a[orderKey] - b[orderKey]) : match;
+        const copy = sorted.map((r: any) => ({ ...r }));
+        return { data: single ? (copy[0] ?? null) : copy.slice(0, max), error: null };
+      }
       if (op === "update") { match.forEach((r) => Object.assign(r, patch)); return { data: match, error: null }; }
       if (op === "delete") { db[name] = rows.filter((r) => !match.includes(r)); return ok; }
       if (op === "upsert") {
@@ -36,7 +47,9 @@ const h = vi.hoisted(() => {
       select: () => api,
       eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), api),
       in: (k: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[k])), api),
-      order: () => api,
+      order: (k: string) => ((orderKey = k), api),
+      limit: (n: number) => ((max = n), api),
+      insert: (rows: any) => ((op = "insert"), (patch = Array.isArray(rows) ? rows : [rows]), api),
       update: (p: any) => ((op = "update"), (patch = p), api),
       delete: () => ((op = "delete"), api),
       upsert: (rows: any[], opts: any) => ((op = "upsert"), (patch = { rows, opts }), api),
@@ -48,7 +61,7 @@ const h = vi.hoisted(() => {
 
   const supabase = {
     from: table,
-    rpc: async (name: string) => ({ data: name === "is_admin" ? false : null, error: null }),
+    rpc: async (name: string) => ({ data: name === "is_admin" ? state.admin : null, error: null }),
     auth: {
       getSession: async () => ({ data: { session: state.session } }),
       onAuthStateChange: (cb: (e: string, s: any) => void) => {
@@ -70,6 +83,7 @@ const h = vi.hoisted(() => {
 vi.mock("../lib/supabase", () => ({ supabase: h.supabase, supabaseConfigured: true }));
 
 import { AuthProvider } from "../features/auth/AuthProvider";
+import { resetGuideCache } from "../features/guide/useGuide";
 import { App } from "./App";
 
 function mount(path: string) {
@@ -85,8 +99,10 @@ const signedIn = () => (h.state.session = { user: { id: "u1", user_metadata: { f
 
 beforeEach(() => {
   h.db.submissions = [{ id: "s1", user_id: "u1", status: "in_progress", current_part: 0, last_saved_at: "", submitted_at: null }];
-  h.db.answers = []; h.db.goals = []; h.db.projects = [];
-  h.state.session = null; h.state.listeners = [];
+  h.db.answers = []; h.db.goals = []; h.db.projects = []; h.db.guide_chapters = [];
+  h.state.session = null; h.state.listeners = []; h.state.admin = false;
+  resetGuideCache();
+  HTMLCanvasElement.prototype.getContext = (() => null) as never;
   h.supabase.auth.signInWithOtp.mockClear(); h.supabase.auth.verifyOtp.mockClear();
   localStorage.clear();
   if (!globalThis.crypto?.randomUUID) {
@@ -135,6 +151,27 @@ describe("sign-in with an email code", () => {
     fireEvent.click(screen.getByRole("button", { name: /continue/i }));
     await screen.findByText(/enter the digits/i);
     expect(h.supabase.auth.verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("returning visitors", () => {
+  it("shows Begin to a new visitor", async () => {
+    mount("/");
+    await screen.findByRole("link", { name: /begin/i });
+  });
+
+  it("sends an already signed-in person straight to their saved work", async () => {
+    signedIn();
+    mount("/");
+    await screen.findByText(/Part 1 of 6/);
+    expect(screen.queryByRole("link", { name: /begin/i })).toBeNull();
+  });
+
+  it("keeps them where they left off", async () => {
+    signedIn();
+    h.db.submissions[0].current_part = 3;
+    mount("/");
+    await screen.findByText(/Part 4 of 6/);
   });
 });
 
@@ -196,5 +233,59 @@ describe("the journey", () => {
     mount("/plan/2");
     await screen.findByText(/answers are submitted and locked/i);
     expect(screen.queryByRole("button", { name: /save and continue/i })).toBeNull();
+  });
+});
+
+const chapter = (over: Record<string, unknown>) => ({ id: "c1", position: 0, slug: "first", title: "First chapter", summary: "About first", body: "## A heading\n\nSome text with a link https://example.org/page here.\n\n- one\n- two", published: true, ...over });
+
+describe("the guide for participants", () => {
+  it("shows the Guide link, lists only published chapters and renders the text", async () => {
+    signedIn();
+    h.db.guide_chapters = [chapter({}), chapter({ id: "c2", position: 1, slug: "hidden", title: "Hidden draft", published: false })];
+    mount("/plan/1");
+    const link = await screen.findByRole("link", { name: "Guide" });
+    fireEvent.click(link);
+    await screen.findByText(/First chapter/);
+    expect(screen.queryByText(/Hidden draft/)).toBeNull();
+    fireEvent.click(screen.getByText(/First chapter/));
+    await screen.findByRole("heading", { name: "A heading" });
+    expect(screen.getByRole("link", { name: "https://example.org/page" }).getAttribute("href")).toBe("https://example.org/page");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("hides the Guide when nothing is published", async () => {
+    signedIn();
+    h.db.guide_chapters = [chapter({ published: false })];
+    mount("/guide");
+    await screen.findByText(/Part 1 of 6/);
+    expect(screen.queryByRole("link", { name: "Guide" })).toBeNull();
+  });
+});
+
+describe("the guide editor for the admin", () => {
+  it("edits, publishes, adds, reorders and deletes chapters", async () => {
+    signedIn();
+    h.state.admin = true;
+    h.db.guide_chapters = [chapter({ published: false }), chapter({ id: "c2", position: 1, slug: "second", title: "Second chapter", published: false })];
+    mount("/admin/guide");
+    fireEvent.click(await screen.findByRole("button", { name: /edit first chapter/i }));
+    fireEvent.change(await screen.findByLabelText(/chapter text/i), { target: { value: "My own words." } });
+    fireEvent.click(screen.getByLabelText(/published/i));
+    fireEvent.click(screen.getByRole("button", { name: /save chapter/i }));
+    await screen.findByText("Saved.");
+    expect(h.db.guide_chapters[0].body).toBe("My own words.");
+    expect(h.db.guide_chapters[0].published).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /move first chapter down/i }));
+    await waitFor(() => expect(h.db.guide_chapters.find((c) => c.id === "c1")!.position).toBe(1));
+    expect(h.db.guide_chapters.find((c) => c.id === "c2")!.position).toBe(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /add a chapter/i }));
+    await waitFor(() => expect(h.db.guide_chapters).toHaveLength(3));
+    expect(h.db.guide_chapters[2]).toMatchObject({ title: "New chapter", published: false });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^delete$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /yes, delete it/i }));
+    await waitFor(() => expect(h.db.guide_chapters).toHaveLength(2));
   });
 });

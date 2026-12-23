@@ -70,7 +70,7 @@ export function AdminDashboard() {
 
   return (
     <>
-      <Bar wide right={<Link className="lnk" to="/plan">My own plan</Link>} />
+      <Bar wide right={<><Link className="lnk" to="/admin/guide">Guide</Link><Link className="lnk" to="/plan">My own plan</Link></>} />
       <main className="wrap wide" style={{ paddingBottom: 48 }}>
         <p className="part">Admin</p>
         <h2>Participants</h2>

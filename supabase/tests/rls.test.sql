@@ -142,6 +142,37 @@ insert into public.answers (submission_id, question_key, value) select id, 'afte
 select pg_temp.expect_count('select 1 from public.answers', 2, 'A edits after reopen');
 reset role;
 
+-- ============ the guide
+-- (0002 seeded six draft chapters, all unpublished)
+set local role anon;
+select pg_temp.expect_fail('select * from public.guide_chapters', 'anon reads guide');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', true);
+select pg_temp.expect_count('select 1 from public.guide_chapters', 0, 'participant sees no drafts');
+reset role;
+
+update public.guide_chapters set published = true where slug = 'the-skills-that-last';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', true);
+select pg_temp.expect_count('select 1 from public.guide_chapters', 1, 'participant sees only the published chapter');
+select pg_temp.expect_fail($q$insert into public.guide_chapters (slug, title) values ('hack', 'x')$q$, 'participant adds chapter');
+select pg_temp.expect_affected($q$update public.guide_chapters set title = 'hacked'$q$, 0, 'participant edits chapter');
+select pg_temp.expect_affected($q$delete from public.guide_chapters$q$, 0, 'participant deletes chapter');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-0000-0000-000000000003', true);
+select pg_temp.expect_count('select 1 from public.guide_chapters', 6, 'admin sees drafts and published');
+insert into public.guide_chapters (position, slug, title, body, published) values (9, 'new-one', 'New one', 'text', false);
+select pg_temp.expect_count('select 1 from public.guide_chapters', 7, 'admin adds a chapter');
+select pg_temp.expect_affected($q$update public.guide_chapters set body = 'edited' where slug = 'new-one'$q$, 1, 'admin edits a chapter');
+select pg_temp.expect_affected($q$delete from public.guide_chapters where slug = 'new-one'$q$, 1, 'admin deletes a chapter');
+select pg_temp.expect_fail($q$insert into public.guide_chapters (slug, title) values ('Bad Slug!', 'x')$q$, 'bad slug rejected');
+reset role;
+
 -- deleting an account removes everything
 delete from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.expect_count('select 1 from public.goals where title like ''A goal''', 0, 'cascade delete');

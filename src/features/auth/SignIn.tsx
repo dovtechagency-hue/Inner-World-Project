@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
-import { Globe } from "../../components/Globe";
+import { Backdrop } from "../../components/Backdrop";
+import { InstallHint } from "../../components/InstallHint";
 import { useNavyBody } from "../../components/useNavyBody";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "./AuthProvider";
@@ -80,7 +81,7 @@ export function SignIn() {
 
   return (
     <main className="screen">
-      <Globe />
+      <Backdrop variant="dim" />
       <h2>{step === "email" ? "Sign in" : "Check your email"}</h2>
       {step === "email" ? (
         <form className="signcard" onSubmit={onEmail} noValidate>
@@ -110,6 +111,7 @@ export function SignIn() {
           </div>
         </form>
       )}
+      <InstallHint dark />
     </main>
   );
 }

@@ -23,6 +23,14 @@ function ConfigMissing() {
   );
 }
 
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* installing as an app is optional; the site works without it */
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {supabaseConfigured ? (

@@ -99,3 +99,20 @@ a.lnk { display: inline-block; }
   .hero h1 { animation: rise .7s ease both; }
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 }
+
+.install { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 14px; font-size: .9rem; }
+.install p { margin: 0; }
+.hero.has-globe h1 { font-size: clamp(1.7rem, 6.2vw, 3.2rem); margin: 16px 0 20px; max-width: 20ch; }
+.guide-list { list-style: none; margin: 0; padding: 0; }
+.guide-list a { display: block; padding: 14px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.guide-list a:hover { background: var(--card); }
+.prose { max-width: 62ch; font-size: 1.08rem; line-height: 1.75; }
+.prose h3 { margin: 28px 0 8px; font-size: 1.4rem; }
+.prose p { margin: 0 0 16px; }
+
+/* animated background sits behind everything, above the page colour */
+.backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; display: block; }
+.hero.has-globe { justify-content: space-between; padding: 24px 22px 36px; }
+.hero-body { display: flex; flex-direction: column; align-items: center; width: 100%; }
+@media (min-aspect-ratio: 1/1) { .hero.has-globe { justify-content: center; gap: 18px; } }
+.hero .eyebrow, .hero h1, .hero .note, .screen h2 { text-shadow: 0 2px 16px rgba(4,10,40,.9), 0 0 2px rgba(4,10,40,.6); }

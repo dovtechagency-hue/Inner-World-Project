@@ -15,6 +15,9 @@ You will use four things: **Supabase** (database and sign-in), **GitHub** (store
 2. Paste the whole contents of `supabase/migrations/0001_init.sql` and press **Run**.
 3. Check: **Table Editor** now lists `answers`, `goals`, `projects`, `profiles`, `submissions`, and more.
 
+## 2b. Add the Guide tables
+Paste `supabase/migrations/0002_guide.sql` into the SQL Editor and Run it too. It adds a hidden first draft of the Guide, which you edit and publish from the admin page.
+
 ## 3. Lock sign-in to invited people only
 Open **Authentication** in the Supabase dashboard.
 1. **Sign In / Providers > Email**: make sure Email is on. Turn **off** "Allow new users to sign up".
